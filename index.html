@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Học Tư Duy Diễn Đạt Việt - Anh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-8 font-sans text-slate-800">
+
+  <div class="max-w-3xl mx-auto bg-white p-6 md:p-8 rounded-2xl shadow-md border border-slate-200">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mb-4">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold text-indigo-600">Luyện Diễn Đạt Việt - Anh</h1>
+        <p class="text-sm text-slate-500 mt-1">Tách thành phần câu tiếng Việt để hiểu cấu trúc trước khi chuyển sang tiếng Anh.</p>
+      </div>
+    </div>
+
+    <!-- Khu vực nhập & lưu API Key an toàn trên trình duyệt người dùng -->
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6">
+      <div class="flex items-center justify-between mb-1.5">
+        <label class="text-xs font-bold text-slate-700 uppercase tracking-wide">
+          🔑 Gemini API Key của bạn (Lưu riêng trên trình duyệt này)
+        </label>
+        <span id="trangThaiKey" class="text-xs font-medium text-amber-600">Chưa có khóa</span>
+      </div>
+      <div class="flex gap-2">
+        <input type="password" id="inputApiKey" 
+          class="flex-1 border border-slate-300 bg-white px-3 py-2 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" 
+          placeholder="Dán mã API Key (bắt đầu bằng AQ... hoặc AIzaSy...) vào đây...">
+        <button onclick="luuApiKey()" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-900 transition">
+          Lưu Key
+        </button>
+      </div>
+    </div>
+    
+    <!-- Ô nhập câu tiếng Việt -->
+    <label class="block text-sm font-semibold text-slate-700 mb-2">Câu tiếng Việt của bạn:</label>
+    <textarea id="inputCau" rows="3" class="w-full border border-slate-300 p-3.5 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-500" 
+      placeholder="Ví dụ: Hôm qua trời mưa to nên tôi không đi học được..."></textarea>
+    
+    <!-- Nút bấm -->
+    <button onclick="phanTichCau()" class="bg-indigo-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-indigo-700 transition shadow-sm">
+      Phân tích cùng AI
+    </button>
+
+    <!-- Khu vực hiển thị kết quả -->
+    <div id="ketQua" class="mt-8 p-5 bg-slate-50 rounded-xl border border-slate-200 hidden"></div>
+  </div>
+
+  <script>
+    // Tự động nạp lại API Key đã lưu khi mở trang web
+    window.onload = function() {
+      const keyDaLuu = localStorage.getItem("user_gemini_api_key");
+      if (keyDaLuu) {
+        document.getElementById("inputApiKey").value = keyDaLuu;
+        capNhatTrangThaiKey(true);
+      }
+    };
+
+    // Hàm lưu API Key vào bộ nhớ trình duyệt người dùng
+    function luuApiKey() {
+      const keyMoi = document.getElementById("inputApiKey").value.trim();
+      if (!keyMoi) {
+        localStorage.removeItem("user_gemini_api_key");
+        capNhatTrangThaiKey(false);
+        alert("Đã xóa API Key khỏi trình duyệt!");
+        return;
+      }
+      localStorage.setItem("user_gemini_api_key", keyMoi);
+      capNhatTrangThaiKey(true);
+      alert("Đã lưu API Key an toàn trên trình duyệt của bạn!");
+    }
+
+    function capNhatTrangThaiKey(daCo) {
+      const nhan = document.getElementById("trangThaiKey");
+      if (daCo) {
+        nhan.textContent = "✓ Đã lưu khóa";
+        nhan.className = "text-xs font-semibold text-emerald-600";
+      } else {
+        nhan.textContent = "Chưa có khóa";
+        nhan.className = "text-xs font-medium text-amber-600";
+      }
+    }
+
+    async function phanTichCau() {
+      const cauTiengViet = document.getElementById("inputCau").value.trim();
+      const hopKetQua = document.getElementById("ketQua");
+      // Lấy API Key từ ô nhập hoặc từ bộ nhớ trình duyệt
+      const apiKey = document.getElementById("inputApiKey").value.trim() || localStorage.getItem("user_gemini_api_key");
+
+      if (!apiKey) {
+        alert("Bạn hãy dán Gemini API Key vào ô phía trên và bấm 'Lưu Key' trước nhé!");
+        document.getElementById("inputApiKey").focus();
+        return;
+      }
+
+      if (!cauTiengViet) {
+        alert("Bạn hãy nhập một câu tiếng Việt trước nhé!");
+        return;
+      }
+
+      // Tự động lưu luôn nếu người dùng dán key vào ô mà quên bấm nút Lưu Key
+      localStorage.setItem("user_gemini_api_key", apiKey);
+      capNhatTrangThaiKey(true);
+
+      // Hiển thị trạng thái đang tải
+      hopKetQua.classList.remove("hidden");
+      hopKetQua.innerHTML = "<p class='text-indigo-600 font-medium animate-pulse'>Đang kết nối với AI để phân tích cấu trúc câu...</p>";
+
+      const prompt = `
+        Bạn là gia sư tiếng Anh cho người Việt. Hãy phân tích câu tiếng Việt sau: "${cauTiengViet}".
+        Trả về DUY NHẤT một chuỗi JSON hợp lệ (không bọc trong markdown \`\`\`json) theo đúng cấu trúc sau:
+        {
+          "thanh_phan": [
+            {"tu": "từ hoặc cụm từ tiếng Việt", "loai": "Chủ ngữ / Vị ngữ / Trạng ngữ / Từ nối / Tân ngữ", "tieng_anh": "từ hoặc cụm tiếng Anh gợi ý"}
+          ],
+          "giai_thich_thi": "Giải thích ngắn gọn nên dùng thì gì trong tiếng Anh và cấu trúc câu nên áp dụng",
+          "cau_tu_nhien": "Câu tiếng Anh hoàn chỉnh tự nhiên trong giao tiếp",
+          "cau_trang_trong": "Câu tiếng Anh hoàn chỉnh lịch sự, trang trọng"
+        }
+      `;
+
+      try {
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+          method: "POST",
+          headers: { 
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }]
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+          hopKetQua.innerHTML = `
+            <div class="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
+              <p class="font-bold mb-1">Google API báo lỗi:</p>
+              <p class="text-sm">${data.error.message}</p>
+            </div>
+          `;
+          return;
+        }
+
+        let textTraVe = data.candidates[0].content.parts[0].text;
+        textTraVe = textTraVe.replace(/```json/g, "").replace(/```/g, "").trim();
+        
+        const ketQuaAI = JSON.parse(textTraVe);
+
+        let htmlTheTu = ketQuaAI.thanh_phan.map(item => `
+          <div class="inline-block bg-white border border-indigo-200 rounded-xl p-3 m-1.5 shadow-sm">
+            <div class="text-xs font-bold text-indigo-600 uppercase tracking-wide">${item.loai}</div>
+            <div class="font-semibold text-slate-800 text-base mt-0.5">${item.tu}</div>
+            <div class="text-sm font-medium text-emerald-600 mt-1">→ ${item.tieng_anh}</div>
+          </div>
+        `).join("");
+
+        hopKetQua.innerHTML = `
+          <h3 class="font-bold text-slate-800 text-lg mb-2">1. Phân tích thành phần câu:</h3>
+          <div class="mb-5 flex flex-wrap">${htmlTheTu}</div>
+
+          <h3 class="font-bold text-slate-800 text-lg mb-2">2. Lưu ý ngữ pháp & Thì:</h3>
+          <p class="text-sm text-slate-700 bg-amber-50 p-3.5 rounded-xl border border-amber-200 mb-5 leading-relaxed">${ketQuaAI.giai_thich_thi}</p>
+
+          <h3 class="font-bold text-slate-800 text-lg mb-2">3. Gợi ý câu tiếng Anh hoàn chỉnh:</h3>
+          <div class="space-y-3">
+            <div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl">
+              <span class="text-xs font-bold text-emerald-700 uppercase">Giao tiếp tự nhiên:</span>
+              <p class="font-semibold text-slate-900 text-base mt-0.5">${ketQuaAI.cau_tu_nhien}</p>
+            </div>
+            <div class="p-3.5 bg-blue-50 border border-blue-200 rounded-xl">
+              <span class="text-xs font-bold text-blue-700 uppercase">Trang trọng / Lịch sự:</span>
+              <p class="font-semibold text-slate-900 text-base mt-0.5">${ketQuaAI.cau_trang_trong}</p>
+            </div>
+          </div>
+        `;
+      } catch (loi) {
+        hopKetQua.innerHTML = `<p class='text-red-600 font-medium'>Lỗi xử lý dữ liệu: ${loi.message}</p>`;
+        console.error(loi);
+      }
+    }
+  </script>
+
+</body>
+</html>
